@@ -2,6 +2,70 @@
 
 import { CELL_STATE, is8Adjacent } from './solver.js';
 
+function shuffle(array) {
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Count how many solutions a puzzle has, stopping early once the limit is reached.
+ */
+export function countSolutions(size, regions, limit = Infinity) {
+  const grid = Array.from({ length: size }, () => new Array(size).fill(CELL_STATE.EMPTY));
+  const rowUsed = new Array(size).fill(false);
+  const colUsed = new Array(size).fill(false);
+  const regUsed = new Array(size).fill(false);
+  const bearCoords = [];
+
+  function canPlace(r, c) {
+    if (rowUsed[r] || colUsed[c] || regUsed[regions[r][c]]) return false;
+    for (const b of bearCoords) {
+      if (is8Adjacent(r, c, b.r, b.c)) return false;
+    }
+    return true;
+  }
+
+  let count = 0;
+
+  function backtrack(row) {
+    if (row === size) {
+      count++;
+      return count >= limit;
+    }
+
+    for (const c of shuffle(Array.from({ length: size }, (_, i) => i))) {
+      if (canPlace(row, c)) {
+        grid[row][c] = CELL_STATE.BEAR;
+        rowUsed[row] = true;
+        colUsed[c] = true;
+        regUsed[regions[row][c]] = true;
+        bearCoords.push({ r: row, c });
+
+        if (backtrack(row + 1)) return true;
+
+        grid[row][c] = CELL_STATE.EMPTY;
+        rowUsed[row] = false;
+        colUsed[c] = false;
+        regUsed[regions[row][c]] = false;
+        bearCoords.pop();
+      }
+    }
+
+    return false;
+  }
+
+  backtrack(0);
+  return count;
+}
+
+export function hasUniqueSolution(size, regions) {
+  return countSolutions(size, regions, 2) === 1;
+}
+
 /**
  * Solve a Star Battle / Queens puzzle with backtracking
  */
@@ -23,15 +87,7 @@ export function solvePuzzle(size, regions) {
   function backtrack(row) {
     if (row === size) return true;
 
-    // Try placing bear in candidate columns for this row
-    const cols = Array.from({ length: size }, (_, i) => i);
-    // Shuffle columns for randomized solving
-    for (let i = cols.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [cols[i], cols[j]] = [cols[j], cols[i]];
-    }
-
-    for (const c of cols) {
+    for (const c of shuffle(Array.from({ length: size }, (_, i) => i))) {
       const reg = regions[row][c];
       if (canPlace(row, c)) {
         grid[row][c] = CELL_STATE.BEAR;
@@ -157,6 +213,9 @@ export function generateRandomLevel(size = 6) {
         }
       }
     }
+
+    const solutionCount = countSolutions(size, regions, 2);
+    if (solutionCount !== 1) continue;
 
     // 4. Construct solution grid
     const solutionGrid = Array.from({ length: size }, () => new Array(size).fill(CELL_STATE.EMPTY));

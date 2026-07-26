@@ -1,7 +1,7 @@
 // Verification script to check all preset levels for solvability and correctness
 
 import { PRESET_LEVELS } from '../src/logic/levels.js';
-import { solvePuzzle } from '../src/logic/boardGenerator.js';
+import { solvePuzzle, countSolutions } from '../src/logic/boardGenerator.js';
 import { is8Adjacent, CELL_STATE } from '../src/logic/solver.js';
 
 console.log(`Verifying ${PRESET_LEVELS.length} preset levels...`);
@@ -41,7 +41,15 @@ PRESET_LEVELS.forEach(level => {
     return;
   }
 
-  // 3. Verify clues fit the solution
+  // 3. Verify the puzzle has a unique solution
+  const solutionCount = countSolutions(size, regions, 2);
+  if (solutionCount !== 1) {
+    console.error(`❌ Level ${id} (${name}): Expected exactly 1 solution but found ${solutionCount}!`);
+    failed++;
+    return;
+  }
+
+  // 4. Verify clues fit the solution
   if (clues.length > 0) {
     const clueFits = clues.every(clue => {
       return solved.solution.some(b => b.r === clue.r && b.c === clue.c);
@@ -53,7 +61,7 @@ PRESET_LEVELS.forEach(level => {
     }
   }
 
-  // 4. Verify solution properties (1 per row, 1 per col, 1 per region, no 8-neighbor)
+  // 5. Verify solution properties (1 per row, 1 per col, 1 per region, no 8-neighbor)
   const bearCoords = solved.solution;
   if (bearCoords.length !== size) {
     console.error(`❌ Level ${id} (${name}): Solution has ${bearCoords.length} bears instead of ${size}`);
